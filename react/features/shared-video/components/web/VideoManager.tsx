@@ -138,18 +138,36 @@ class VideoManager extends AbstractVideoManager {
     }
 
     /**
+     * Resumes from the shared position when the player remounts (tile <-> stage).
+     *
+     * @returns {void}
+     */
+    onLoadedMetadata() {
+        const time = Number(this.props._time);
+
+        if (time > 0) {
+            this.seek(time);
+        }
+
+        if (this.props._status === PLAYBACK_STATUSES.PAUSED) {
+            this.pause();
+        }
+    }
+
+    /**
      * Retrieves video tag params.
      *
      * @returns {void}
      */
     getPlayerOptions() {
-        const { _isOwner, videoId } = this.props;
+        const { _isOwner, _status, videoId } = this.props;
 
         let options: any = {
-            autoPlay: true,
+            autoPlay: _status !== PLAYBACK_STATUSES.PAUSED,
             src: videoId,
             controls: true,
             onError: () => this.onError(),
+            onLoadedMetadata: () => this.onLoadedMetadata(),
             onPlay: () => this.onPlay(),
             onVolumeChange: () => this.onVolumeChange()
         };

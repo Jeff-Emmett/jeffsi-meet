@@ -112,7 +112,7 @@ export interface IProps {
  * Manager of shared video.
  */
 class AbstractVideoManager extends PureComponent<IProps> {
-    throttledFireUpdateSharedVideoEvent: Function;
+    throttledFireUpdateSharedVideoEvent: ReturnType<typeof throttle>;
 
     /**
      * Initializes a new instance of AbstractVideoManager.
@@ -161,6 +161,9 @@ class AbstractVideoManager extends PureComponent<IProps> {
      */
     override componentWillUnmount() {
         sendAnalytics(createEvent('stopped'));
+
+        // A trailing throttled update after unmount could re-announce a video that was just stopped.
+        this.throttledFireUpdateSharedVideoEvent.cancel();
 
         if (this.dispose) {
             this.dispose();

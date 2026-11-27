@@ -1,9 +1,14 @@
-import React from 'react';
-import { useSelector } from 'react-redux';
+import React, { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
 
 import { IReduxState } from '../../../app/types';
+import { canForceStopSharedVideo, forceStopSharedVideo } from '../../actions';
 import { VIDEO_SOURCE_TYPES } from '../../constants';
-import { getVideoEmbedUrl, getVideoSourceType, isVideoPlaying } from '../../functions';
+import { getVideoSourceType, isVideoPlaying } from '../../functions';
+
+import SharedVideoPlayer, { isSharedVideoOnStage } from './SharedVideoPlayer';
+import StopSharedMediaButton from './StopSharedMediaButton';
 
 interface IProps {
 
@@ -14,86 +19,74 @@ interface IProps {
 }
 
 /**
+ * Stops clicks and keys inside the player (or the link) from reaching the tile's pin handler,
+ * which would bounce the video between tile and stage and remount the player.
+ *
+ * @param {React.SyntheticEvent} e - The event.
+ * @returns {void}
+ */
+function stopPropagation(e: React.SyntheticEvent) {
+    e.stopPropagation();
+}
+
+/**
  * Component that renders a shared video tile in the filmstrip.
- * Displays the embedded video player inside the filmstrip thumbnail.
+ *
+ * The tile holds the one and only player while the video is not on the stage. Once the video
+ * is on the stage the stage owns the player and the tile shows a placeholder: rendering a
+ * second player here is what made the audio play twice.
  *
  * @param {IProps} props - The component props.
  * @returns {React.ReactElement | null}
  */
 const SharedVideoTile: React.FC<IProps> = ({ participantId }) => {
-    const { videoUrl } = useSelector(
-        (state: IReduxState) => state['features/shared-video']
-    );
-    const isShared = useSelector((state: IReduxState) => isVideoPlaying(state));
+    const dispatch = useDispatch();
+    const { t } = useTranslation();
+    const { videoUrl } = useSelector((state: IReduxState) => state['features/shared-video']);
+    const isShared = useSelector(isVideoPlaying);
+    const onStage = useSelector(isSharedVideoOnStage);
+    const canStop = useSelector(canForceStopSharedVideo);
 
-    if (!isShared || participantId !== videoUrl) {
+    const onStop = useCallback(() => {
+        dispatch(forceStopSharedVideo());
+    }, [ dispatch ]);
+
+    if (!isShared || !videoUrl || participantId !== videoUrl) {
         return null;
     }
 
-    const sourceType = getVideoSourceType(videoUrl ?? '');
-
-    const renderPlayer = () => {
-        if (!videoUrl) {
-            return null;
-        }
-
-        if (sourceType === VIDEO_SOURCE_TYPES.YOUTUBE) {
-            // videoUrl is a YouTube ID (not a full URL) for YouTube videos
-            const youtubeId = videoUrl.match(/^https?:\/\//) ? null : videoUrl;
-            const embedId = youtubeId ?? videoUrl;
-
-            return (
-                <iframe
-                    allow = 'autoplay; encrypted-media'
-                    allowFullScreen = { true }
-                    frameBorder = '0'
-                    height = '100%'
-                    src = { `https://www.youtube.com/embed/${embedId}?autoplay=1&controls=1&rel=0` }
-                    title = 'Shared Video'
-                    width = '100%' />
-            );
-        }
-
-        if (sourceType === VIDEO_SOURCE_TYPES.VIMEO
-            || sourceType === VIDEO_SOURCE_TYPES.DAILYMOTION
-            || sourceType === VIDEO_SOURCE_TYPES.TWITCH) {
-            const embedUrl = getVideoEmbedUrl(videoUrl, sourceType);
-
-            return (
-                <iframe
-                    allow = 'autoplay; encrypted-media; fullscreen'
-                    allowFullScreen = { true }
-                    frameBorder = '0'
-                    height = '100%'
-                    src = { embedUrl }
-                    title = 'Shared Video'
-                    width = '100%' />
-            );
-        }
-
-        // Direct video URL
-        return (
-            <video
-                autoPlay = { true }
-                controls = { true }
-                height = '100%'
-                src = { videoUrl }
-                width = '100%'>
-                <track kind = 'captions' />
-            </video>
-        );
-    };
+    const isGenericEmbed = getVideoSourceType(videoUrl) === VIDEO_SOURCE_TYPES.EMBED;
 
     return (
         <div className = 'shared-video-tile'>
-            <div className = 'shared-video-player-wrapper'>
-                {renderPlayer()}
+            <div
+                className = 'shared-video-player-wrapper'
+                onClick = { onStage ? undefined : stopPropagation }
+                onKeyDown = { onStage ? undefined : stopPropagation }>
+                {onStage
+                    ? <div className = 'shared-video-on-stage'>{t('sharedVideo.onStage')}</div>
+                    : <SharedVideoPlayer videoUrl = { videoUrl } />}
             </div>
             <div className = 'shared-video-controls-overlay'>
                 <div className = 'shared-video-title'>
-                    {'Shared Video'}
+                    {isGenericEmbed ? (
+
+                        // Some sites refuse to be embedded; give people a way out.
+                        <a
+                            href = { videoUrl }
+                            onClick = { stopPropagation }
+                            rel = 'noopener noreferrer'
+                            target = '_blank'>
+                            {`${t('sharedVideo.title')} ↗`}
+                        </a>
+                    ) : t('sharedVideo.title')}
                 </div>
             </div>
+            {canStop && (
+                <StopSharedMediaButton
+                    label = { t('toolbar.stopSharedVideo') }
+                    onStop = { onStop } />
+            )}
         </div>
     );
 };

@@ -1,10 +1,12 @@
 import React, { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { IReduxState } from '../../../app/types';
 import { IconPlay, IconStop } from '../../../base/icons/svg';
 import { getLocalParticipant } from '../../../base/participants/functions';
-import { setSharedMusicStatus } from '../../actions';
+import StopSharedMediaButton from '../../../shared-video/components/web/StopSharedMediaButton';
+import { canForceStopSharedMusic, forceStopSharedMusic, setSharedMusicStatus } from '../../actions';
 import { PLAYBACK_STATUSES, SOURCE_TYPES } from '../../constants';
 import { isSharingStatus } from '../../functions';
 
@@ -57,6 +59,12 @@ const SharedMusicTile: React.FC<IProps> = ({ participantId }) => {
         (state: IReduxState) => state['features/shared-music']
     );
     const localParticipant = useSelector((state: IReduxState) => getLocalParticipant(state));
+    const canStop = useSelector(canForceStopSharedMusic);
+    const { t } = useTranslation();
+
+    const onStop = useCallback(() => {
+        dispatch(forceStopSharedMusic());
+    }, [ dispatch ]);
 
     const isOwner = ownerId === localParticipant?.id;
     const isMusicShared = isSharingStatus(status ?? '');
@@ -133,6 +141,12 @@ const SharedMusicTile: React.FC<IProps> = ({ participantId }) => {
                     </div>
                 )}
             </div>
+
+            {canStop && (
+                <StopSharedMediaButton
+                    label = { t('toolbar.stopSharedMusic') }
+                    onStop = { onStop } />
+            )}
         </div>
     );
 };

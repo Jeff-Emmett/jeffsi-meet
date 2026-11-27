@@ -1,7 +1,7 @@
-import { IStore } from '../app/types';
+import { IReduxState, IStore } from '../app/types';
 import { getCurrentConference } from '../base/conference/functions';
 import { openDialog } from '../base/dialog/actions';
-import { getLocalParticipant } from '../base/participants/functions';
+import { getLocalParticipant, isLocalParticipantModerator } from '../base/participants/functions';
 
 import {
     RESET_SHARED_MUSIC_STATUS,
@@ -106,6 +106,53 @@ export function stopSharedMusic() {
         if (ownerId === localParticipant?.id) {
             dispatch(resetSharedMusicStatus());
         }
+    };
+}
+
+/**
+ * Whether the local participant may take the shared music down: the person sharing it,
+ * or a moderator.
+ *
+ * @param {IReduxState} state - The redux state.
+ * @returns {boolean}
+ */
+export function canForceStopSharedMusic(state: IReduxState) {
+    const { ownerId } = state['features/shared-music'];
+
+    return Boolean(ownerId) && (ownerId === getLocalParticipant(state)?.id || isLocalParticipantModerator(state));
+}
+
+/**
+ * Stops the shared music for everyone. The owner stops it normally; a moderator sends a stop
+ * command that every client (the owner's included) accepts from moderators.
+ *
+ * @returns {Function}
+ */
+export function forceStopSharedMusic() {
+    return (dispatch: IStore['dispatch'], getState: IStore['getState']) => {
+        const state = getState();
+        const { ownerId, musicUrl } = state['features/shared-music'];
+        const localParticipant = getLocalParticipant(state);
+
+        if (!canForceStopSharedMusic(state) || !musicUrl) {
+            return;
+        }
+
+        if (ownerId === localParticipant?.id) {
+            dispatch(resetSharedMusicStatus());
+
+            return;
+        }
+
+        sendShareMusicCommand({
+            conference: getCurrentConference(state),
+            id: musicUrl,
+            localParticipantId: localParticipant?.id,
+            muted: true,
+            status: PLAYBACK_STATUSES.STOPPED,
+            time: 0,
+            volume: 0
+        });
     };
 }
 

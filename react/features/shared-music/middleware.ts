@@ -7,7 +7,7 @@ import { IJitsiConference } from '../base/conference/reducer';
 import { MEDIA_TYPE } from '../base/media/constants';
 import { PARTICIPANT_LEFT } from '../base/participants/actionTypes';
 import { participantJoined, participantLeft } from '../base/participants/actions';
-import { getLocalParticipant, getParticipantById } from '../base/participants/functions';
+import { getLocalParticipant, getParticipantById, isParticipantModerator } from '../base/participants/functions';
 import { FakeParticipant } from '../base/participants/types';
 import MiddlewareRegistry from '../base/redux/MiddlewareRegistry';
 
@@ -48,12 +48,17 @@ MiddlewareRegistry.register(store => next => action => {
         const localParticipantId = getLocalParticipant(getState())?.id;
 
         conference.addCommandListener(SHARED_MUSIC,
-            ({ value, attributes }: { attributes: IMusicCommandAttributes; value: string; }) => {
+            ({ value, attributes }: { attributes: IMusicCommandAttributes; value: string; }, from: string) => {
                 const state = getState();
                 const sharedMusicStatus = attributes.state;
-                const { ownerId } = state['features/shared-music'];
+                const { ownerId, musicUrl: currentMusicUrl } = state['features/shared-music'];
 
-                if (ownerId && ownerId !== attributes.from) {
+                // Only the owner drives the music, except that a moderator may stop it.
+                const isModeratorStop = sharedMusicStatus === PLAYBACK_STATUSES.STOPPED
+                    && value === currentMusicUrl
+                    && isParticipantModerator(getParticipantById(state, from));
+
+                if (ownerId && ownerId !== attributes.from && !isModeratorStop) {
                     logger.warn(
                         `User with id: ${attributes.from} sent shared music command: ${sharedMusicStatus} `
                         + 'while we are playing.');
@@ -74,7 +79,9 @@ MiddlewareRegistry.register(store => next => action => {
                         fakeParticipant: musicParticipant?.fakeParticipant
                     }));
 
-                    if (localParticipantId !== attributes.from) {
+                    // The owner already reset when stopping its own music; everyone else
+                    // (including a moderator who stopped someone else's music) resets here.
+                    if (localParticipantId !== attributes.from || ownerId) {
                         dispatch(resetSharedMusicStatus());
                     }
                 }

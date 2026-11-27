@@ -179,7 +179,17 @@ class YoutubeVideoManager extends AbstractVideoManager {
             this.player.addEventListener('onVideoProgress', this.throttledFireUpdateSharedVideoEvent);
         }
 
-        this.play();
+        // The player remounts when the video moves between tile and stage; pick up where
+        // the shared state says the video is instead of restarting it.
+        const time = Number(this.props._time);
+
+        if (time > 0) {
+            this.seek(time);
+        }
+
+        if (this.props._status !== PLAYBACK_STATUSES.PAUSED) {
+            this.play();
+        }
 
         // sometimes youtube can get muted state from previous videos played in the browser
         // and as we are disabling controls we want to unmute it

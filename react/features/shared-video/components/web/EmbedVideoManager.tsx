@@ -1,26 +1,43 @@
 import React from 'react';
 import { connect } from 'react-redux';
 
-import { PLAYBACK_STATUSES } from '../../constants';
-import { getVideoEmbedUrl } from '../../functions';
+import { PLAYBACK_STATUSES, VIDEO_SOURCE_TYPES } from '../../constants';
+import { getVideoEmbedUrl, getVideoSourceType } from '../../functions';
 
 import AbstractVideoManager, {
-    IProps as IBaseProps,
+    IProps,
     _mapDispatchToProps,
     _mapStateToProps
 } from './AbstractVideoManager';
 
-interface IProps extends IBaseProps {
+/**
+ * Sandbox flags for embedded pages: scripts and popups so players work, no top navigation
+ * (a pasted page must not be able to send the meeting tab elsewhere), and no same-origin
+ * access when the page shares our origin.
+ *
+ * @param {string} url - The embed URL.
+ * @returns {string}
+ */
+function getEmbedSandbox(url: string) {
+    let sameOrigin = true;
 
-    /**
-     * The video source type (vimeo, dailymotion, twitch).
-     */
-    sourceType: string;
+    try {
+        sameOrigin = new URL(url).origin === window.location.origin;
+    } catch (_) {
+        // unparsable: treat as same-origin, i.e. the stricter sandbox
+    }
+
+    return [
+        'allow-scripts',
+        'allow-presentation',
+        'allow-popups',
+        ...sameOrigin ? [] : [ 'allow-same-origin' ]
+    ].join(' ');
 }
 
 /**
- * Manager for embedded video players (Vimeo, Dailymotion, Twitch).
- * Uses iframe embeds for playback.
+ * Manager for embedded players without a sync API we drive (Dailymotion, Twitch, and any other
+ * page on the web). The page is shown in an iframe and each viewer controls their own playback.
  */
 class EmbedVideoManager extends AbstractVideoManager {
     iframeRef: React.RefObject<HTMLIFrameElement>;
@@ -132,15 +149,13 @@ class EmbedVideoManager extends AbstractVideoManager {
      */
     override render() {
         const { videoId } = this.props;
-        const sourceType = (this.props as IProps).sourceType;
+        const sourceType = getVideoSourceType(videoId);
         const embedUrl = getVideoEmbedUrl(videoId, sourceType);
 
+        const isGeneric = sourceType === VIDEO_SOURCE_TYPES.EMBED;
+
         return (
-            <div
-                style = {{
-                    width: '100%',
-                    height: '100%'
-                }}>
+            <div className = 'shared-video-embed'>
                 <iframe
                     allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'
                     allowFullScreen = { true }
@@ -148,6 +163,8 @@ class EmbedVideoManager extends AbstractVideoManager {
                     height = '100%'
                     id = 'sharedVideoPlayer'
                     ref = { this.iframeRef }
+                    referrerPolicy = { isGeneric ? 'no-referrer' : undefined }
+                    sandbox = { getEmbedSandbox(embedUrl) }
                     src = { embedUrl }
                     title = 'Shared Video Player'
                     width = '100%' />
@@ -156,5 +173,4 @@ class EmbedVideoManager extends AbstractVideoManager {
     }
 }
 
-// @ts-ignore - EmbedVideoManager has extra sourceType prop not in AbstractVideoManager's mapStateToProps
 export default connect(_mapStateToProps, _mapDispatchToProps)(EmbedVideoManager);

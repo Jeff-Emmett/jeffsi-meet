@@ -520,7 +520,7 @@
         "sharedMusicDialogError": "Error: Invalid URL",
         "sharedMusicLinkPlaceholder": "YouTube link or direct audio URL",
         "sharedVideoDialogError": "Error: Invalid or forbidden URL",
-        "sharedVideoLinkPlaceholder": "YouTube link or direct video link",
+        "sharedVideoLinkPlaceholder": "YouTube, Vimeo, or any video link",
         "show": "Show",
         "start": "Start ",
         "startLiveStreaming": "Start live stream",
@@ -1761,5 +1761,9 @@
             "heading": "Whiteboard"
         },
         "screenTitle": "Whiteboard"
+    },
+    "sharedVideo": {
+        "onStage": "Playing on the main stage",
+        "title": "Shared Video"
     }
 }

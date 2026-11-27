@@ -42,8 +42,18 @@ export const VIDEO_SOURCE_TYPES = {
     VIMEO: 'vimeo',
     DAILYMOTION: 'dailymotion',
     TWITCH: 'twitch',
+
+    /**
+     * Any other page on the web, shown in an iframe. Each viewer controls their own playback.
+     */
+    EMBED: 'embed',
     DIRECT: 'direct'
 } as const;
+
+/**
+ * File extensions a {@code <video>} element can play straight from the URL.
+ */
+export const DIRECT_MEDIA_EXTENSIONS = /\.(mp4|m4v|webm|ogv|ogg|mov|mkv|mp3|m4a|wav|aac|flac|opus)$/i;
 
 /**
  * The domain for youtube URLs.
@@ -57,6 +67,6 @@ export const ALLOW_ALL_URL_DOMAINS = '*';
 
 /**
  * The default white listed domains for shared video.
- * Allow all domains so Vimeo, Dailymotion, Twitch etc. work out of the box.
+ * All domains are allowed so Vimeo, Dailymotion, Twitch and others work out of the box.
  */
 export const DEFAULT_ALLOWED_URL_DOMAINS = [ ALLOW_ALL_URL_DOMAINS ];

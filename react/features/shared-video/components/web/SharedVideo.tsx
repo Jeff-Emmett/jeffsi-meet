@@ -3,25 +3,22 @@ import { connect } from 'react-redux';
 
 // @ts-expect-error
 import Filmstrip from '../../../../../modules/UI/videolayout/Filmstrip';
-import { IReduxState } from '../../../app/types';
-import { FakeParticipant } from '../../../base/participants/types';
+import { IReduxState, IStore } from '../../../app/types';
+import { translate } from '../../../base/i18n/functions';
 import { getVerticalViewMaxWidth } from '../../../filmstrip/functions.web';
-import { getLargeVideoParticipant } from '../../../large-video/functions';
 import { getToolboxHeight } from '../../../toolbox/functions.web';
-import { VIDEO_SOURCE_TYPES } from '../../constants';
-import { getVideoSourceType, isSharedVideoEnabled, isVideoPlaying } from '../../functions';
+import { canForceStopSharedVideo, forceStopSharedVideo } from '../../actions';
+import { isSharedVideoEnabled, isVideoPlaying } from '../../functions';
 
-import EmbedVideoManager from './EmbedVideoManager';
-import VideoManager from './VideoManager';
-import YoutubeVideoManager from './YoutubeVideoManager';
-
-const EMBED_VIDEO_TYPES = [
-    VIDEO_SOURCE_TYPES.VIMEO,
-    VIDEO_SOURCE_TYPES.DAILYMOTION,
-    VIDEO_SOURCE_TYPES.TWITCH
-];
+import SharedVideoPlayer, { isSharedVideoOnStage } from './SharedVideoPlayer';
+import StopSharedMediaButton from './StopSharedMediaButton';
 
 interface IProps {
+
+    /**
+     * Whether the local participant may stop the video for everyone.
+     */
+    canStop: boolean;
 
     /**
      * The available client width.
@@ -32,6 +29,11 @@ interface IProps {
      * The available client width.
      */
     clientWidth: number;
+
+    /**
+     * Redux dispatch.
+     */
+    dispatch: IStore['dispatch'];
 
     /**
      * Whether the (vertical) filmstrip is visible or not.
@@ -62,6 +64,11 @@ interface IProps {
      * Whether the shared video should be shown on stage.
      */
     onStage: boolean;
+
+    /**
+     * Translation function.
+     */
+    t: Function;
 
     /**
      * The shared video url.
@@ -113,35 +120,13 @@ class SharedVideo extends Component<IProps> {
     }
 
     /**
-     * Retrieves the manager to be used for playing the shared video.
+     * Stops the video for everyone.
      *
-     * @returns {Component}
+     * @returns {void}
      */
-    getManager() {
-        const { videoUrl } = this.props;
-
-        if (!videoUrl) {
-            return null;
-        }
-
-        const sourceType = getVideoSourceType(videoUrl);
-
-        if (sourceType === VIDEO_SOURCE_TYPES.YOUTUBE) {
-            return <YoutubeVideoManager videoId = { videoUrl } />;
-        }
-
-        if (EMBED_VIDEO_TYPES.includes(sourceType as any)) {
-            return (
-                <EmbedVideoManager
-                    // @ts-ignore
-                    sourceType = { sourceType }
-                    // @ts-ignore
-                    videoId = { videoUrl } />
-            );
-        }
-
-        return <VideoManager videoId = { videoUrl } />;
-    }
+    _onStop = () => {
+        this.props.dispatch(forceStopSharedVideo());
+    };
 
     /**
      * Implements React's {@link Component#render()}.
@@ -150,7 +135,7 @@ class SharedVideo extends Component<IProps> {
      * @returns {React$Element}
      */
     override render() {
-        const { isEnabled, isResizing, isVideoShared, onStage } = this.props;
+        const { canStop, isEnabled, isResizing, isVideoShared, onStage, t, videoUrl } = this.props;
 
         if (!isEnabled || !isVideoShared || !onStage) {
             return null;
@@ -163,7 +148,12 @@ class SharedVideo extends Component<IProps> {
                 className = { (isResizing && 'disable-pointer') || '' }
                 id = 'sharedVideo'
                 style = { style }>
-                {this.getManager()}
+                {videoUrl && <SharedVideoPlayer videoUrl = { videoUrl } />}
+                {canStop && (
+                    <StopSharedMediaButton
+                        label = { t('toolbar.stopSharedVideo') }
+                        onStop = { this._onStop } />
+                )}
             </div>
         );
     }
@@ -182,10 +172,11 @@ function _mapStateToProps(state: IReduxState) {
     const { clientHeight, videoSpaceWidth } = state['features/base/responsive-ui'];
     const { visible, isResizing } = state['features/filmstrip'];
     const { isResizing: isChatResizing } = state['features/chat'];
-    const onStage = getLargeVideoParticipant(state)?.fakeParticipant === FakeParticipant.SharedVideo;
+    const onStage = isSharedVideoOnStage(state);
     const isVideoShared = isVideoPlaying(state);
 
     return {
+        canStop: canForceStopSharedVideo(state),
         clientHeight,
         clientWidth: videoSpaceWidth,
         filmstripVisible: visible,
@@ -198,4 +189,4 @@ function _mapStateToProps(state: IReduxState) {
     };
 }
 
-export default connect(_mapStateToProps)(SharedVideo);
+export default translate(connect(_mapStateToProps)(SharedVideo));

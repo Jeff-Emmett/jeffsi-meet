@@ -8,7 +8,12 @@ import { SET_CONFIG } from '../base/config/actionTypes';
 import { MEDIA_TYPE } from '../base/media/constants';
 import { PARTICIPANT_LEFT } from '../base/participants/actionTypes';
 import { participantJoined, participantLeft } from '../base/participants/actions';
-import { getLocalParticipant, getParticipantById, getParticipantDisplayName } from '../base/participants/functions';
+import {
+    getLocalParticipant,
+    getParticipantById,
+    getParticipantDisplayName,
+    isParticipantModerator
+} from '../base/participants/functions';
 import { FakeParticipant } from '../base/participants/types';
 import MiddlewareRegistry from '../base/redux/MiddlewareRegistry';
 import { SET_DYNAMIC_BRANDING_DATA } from '../dynamic-branding/actionTypes';
@@ -60,9 +65,14 @@ MiddlewareRegistry.register(store => next => action => {
                 const state = getState();
                 const sharedVideoStatus = attributes.state;
 
-                const { ownerId } = state['features/shared-video'];
+                const { ownerId, videoUrl: currentVideoUrl } = state['features/shared-video'];
 
-                if (ownerId && ownerId !== from) {
+                // Only the owner drives the video, except that a moderator may stop it.
+                const isModeratorStop = sharedVideoStatus === PLAYBACK_STATUSES.STOPPED
+                    && value === currentVideoUrl
+                    && isParticipantModerator(getParticipantById(state, from));
+
+                if (ownerId && ownerId !== from && !isModeratorStop) {
                     logger.warn(
                         `User with id: ${from} sent shared video command: ${sharedVideoStatus} while we are playing.`);
 
@@ -116,7 +126,9 @@ MiddlewareRegistry.register(store => next => action => {
                         fakeParticipant: videoParticipant?.fakeParticipant
                     }));
 
-                    if (localParticipantId !== from) {
+                    // The owner already reset when stopping its own video; everyone else
+                    // (including a moderator who stopped someone else's video) resets here.
+                    if (localParticipantId !== from || ownerId) {
                         dispatch(resetSharedVideoStatus());
                     }
                 }
